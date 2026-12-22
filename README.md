@@ -2,7 +2,7 @@
 
 > An unfinished Unity 2D practice project that holds the menus, the options screen and the character animations of a garden defense game.
 
-Unity 2D 練習專案,2021 年 4 月建立。專案停在前段,只有選單、選項畫面和角色動畫,還沒有關卡內的遊戲邏輯腳本。
+Unity 2D 練習專案。2021 年 4 月提交到 GitHub,`.meta` 檔記錄的檔案建立時間是 2018 年 1 月到 2 月。專案停在前段,有選單、選項畫面、角色動畫,以及關卡和輸贏的場景,還沒有關卡內的遊戲邏輯腳本。
 
 ## 內容
 
