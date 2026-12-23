@@ -322,14 +322,19 @@ namespace GlitchGarden
 
         private void DrawStatus(in DialFrame frame)
         {
+            const float scoreSize = 17f, nameSize = 15f, apart = 14f;
             var view = frame.View;
             var tall = frame.Field.Tall;
             var y = view.Top + 30f;
             var lights = tall ? view.Left + 24f : view.Right - 214f;
             for (var i = 0; i < Garden.AllLights; i++) DrawLight(frame.Shapes, lights + i * 25f, y, i < frame.Garden.Lights);
-            frame.Painter.Text(wide, frame.Session.Score.Now.ToString(), view.Right - 100f, y + 6f, 17f, DialInk.Light);
+            var score = view.Right - 100f;
+            frame.Painter.Text(wide, frame.Session.Score.Now.ToString(), score, y + 6f, scoreSize, DialInk.Light);
             var level = frame.Flow.Level;
-            Body(frame, string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level], tall ? frame.Middle - 8f : view.Right - 140f, tall ? y + 5f : y + 40f, 15f, DialInk.Light.Fade(0.75f));
+            var name = string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level];
+            // Room for the longest score, not the one now, so the name stands still while the points count up.
+            var room = score - (frame.Painter.Measure(wide, "00000", scoreSize) + frame.Painter.Measure(sans, name, nameSize)) / 2f - apart;
+            Body(frame, name, tall ? Mathf.Min(frame.Middle - 8f, room) : view.Right - 140f, tall ? y + 5f : y + 40f, nameSize, DialInk.Light.Fade(0.75f));
         }
 
         private static void DrawLight(Shapes shapes, float x, float y, bool on)
