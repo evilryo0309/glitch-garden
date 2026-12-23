@@ -1,0 +1,6 @@
+{
+    "name": "GlitchGarden.Rules",
+    "rootNamespace": "GlitchGarden",
+    "references": ["Kit.Core"],
+    "noEngineReferences": true
+}

@@ -1,0 +1,5 @@
+{
+    "name": "GlitchGarden.View",
+    "rootNamespace": "GlitchGarden",
+    "references": ["Kit.Core", "Kit.Unity", "GlitchGarden.Rules"]
+}
