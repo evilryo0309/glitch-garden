@@ -2,6 +2,8 @@
 
 > A 2018 Unity practice project that stopped at its menus, finished in 2026 as a browser game: four levels of lane defence, touch controls, and a look of its own.
 
+**[在瀏覽器裡玩](https://evilryo0309.github.io/demos/glitch-garden/)** · [Play in English](https://evilryo0309.github.io/demos/glitch-garden/?lang=en) · [作品頁 Work page](https://evilryo0309.github.io/work/glitch-garden/) · [自己跑 Run it yourself](#自己跑)
+
 2018 年上 Unity 課時開的塔防練習，當時只做到選單，沒有能玩的關卡。2026 年把它做完：種植物擋住故障，守住家裡的三盞燈，在瀏覽器裡就能玩。
 
 ![響鐘一次打三條路，尖刺往前射，日晷賺時間，底下的轉盤記著還能花多少分鐘](docs/play.gif)
