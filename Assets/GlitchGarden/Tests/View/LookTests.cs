@@ -79,6 +79,52 @@ namespace GlitchGarden.Tests
             }
         }
 
+        [Test]
+        public void OnAPhoneTheLevelNameStandsClearOfTheLightsAndTheScore([ValueSource(nameof(Looks))] string path, [Values] bool chinese,
+            [Values(1, 2, 3, 4)] int level, [Values("780x1688", "720x1600")] string screen)
+        {
+            const int highestScore = 16750;
+            const float clear = 8f;
+            var size = screen.Split('x').Select(int.Parse).ToArray();
+            var empty = new Level(5, 0, 4);
+            var levels = Enumerable.Repeat(empty, level - 1).Append(Levels.All[level - 1]).ToArray();
+            var session = new Session(levels, Field.Fit(size[0], size[1]), seed: 7, best: 0, calm: true);
+            session.Advance(Frame, new Controls(plant: true));
+            while (session.Flow.Level < level - 1) session.Advance(Frame, default);
+            session.Score.Add(highestScore - session.Score.Now);
+            var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: true) { Touch = true };
+            var painter = new Painter(Shader.Find("Kit/Paint"));
+            var target = new RenderTexture(size[0], size[1], 0, RenderTextureFormat.ARGB32);
+            try
+            {
+                Snap(painter, AssetDatabase.LoadAssetAtPath<Look>(path), stage, target, $"top-row-{screen}-{(chinese ? "zh" : "en")}-{level}");
+
+                var row = TopRow(painter);
+                Assert.That(row.Length, Is.EqualTo(3), "the lights, the level name and the score");
+                Assert.That(row[1].Start - row[0].End, Is.GreaterThanOrEqualTo(clear), "from the lights to the level name");
+                Assert.That(row[2].Start - row[1].End, Is.GreaterThanOrEqualTo(clear), "from the level name to the score");
+            }
+            finally
+            {
+                painter.Dispose();
+                target.Release();
+            }
+        }
+
+        /// <summary>From where to where the amber lights and each text reach along the top of the screen, from left to right.</summary>
+        private static (float Start, float End)[] TopRow(Painter painter)
+        {
+            const int solid = 0;
+            var (shapes, bottom, amber) = (painter.Shapes, painter.View.Top + 60f, DialInk.Now);
+            return shapes.Batches
+                .Select(batch => shapes.Triangles.GetRange(batch.Start, batch.Count).Select(corner => shapes.Vertices[corner])
+                    .Where(v => v.Y < bottom && (batch.Material != solid || (v.Ink.R, v.Ink.G, v.Ink.B) == (amber.R, amber.G, amber.B)))
+                    .Select(v => v.X).ToArray())
+                .Where(across => across.Length > 0)
+                .Select(across => (Start: across.Min(), End: across.Max()))
+                .OrderBy(part => part.Start).ToArray();
+        }
+
         private static void Snap(Painter painter, Look look, Stage stage, RenderTexture target, string name)
         {
             var field = stage.Session.Layout.Field;
