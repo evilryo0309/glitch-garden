@@ -26,7 +26,7 @@ namespace GlitchGarden
             if (frame.Flow.Step == FlowStep.Title) DrawTitle(frame);
             else DrawGame(frame);
             DrawIris(frame);
-            DrawMuteButton(frame);
+            DrawButtons(frame);
         }
 
         private void DrawGame(in DialFrame frame)
@@ -93,6 +93,9 @@ namespace GlitchGarden
             /// <summary>The way out of home, along the lanes.</summary>
             public float Aim => Field.Tall ? Dial.Up : 0f;
 
+            /// <summary>How large the plants and glitches are. The lanes of a phone held sideways are low.</summary>
+            public float Cast => Mathf.Min(1f, Layout.LaneSize / 70f);
+
             /// <summary>The planet at the end of the lanes: at the left on a desktop, at the bottom on a phone.</summary>
             public Planet Planet
             {
@@ -100,7 +103,12 @@ namespace GlitchGarden
                 {
                     var rim = Layout.Home + (Field.Tall ? 8f : -8f);
                     if (Field.Tall) return new Planet(Middle, rim, Field.Width * 1.6f, Dial.Up, 0.32f, 44f, 40f, 180f);
-                    return new Planet(rim, 306f, 720f, 0f, 0.4f, Mathf.Min(rim / 2f + 4f, 96f), 46f, Mathf.Min(rim - 24f, 150f));
+                    if (Field.Low)
+                    {
+                        const float cards = Layout.CardEdge + Layout.CardWidth;
+                        return new Planet(rim, Layout.LanesY, 720f, 0f, 0.4f, (rim - cards) / 2f, 30f, rim - cards - 22f);
+                    }
+                    return new Planet(rim, Layout.LanesY, 720f, 0f, 0.4f, Mathf.Min(rim / 2f + 4f, 96f), 46f, Mathf.Min(rim - 24f, 150f));
                 }
             }
 
@@ -121,23 +129,24 @@ namespace GlitchGarden
             var (shapes, layout, hand) = (frame.Shapes, frame.Layout, frame.Session.Hand);
             var garden = frame.Garden;
             var playing = frame.Flow.Step == FlowStep.Playing;
+            var hole = Hole * frame.Cast;
             var canPay = garden.Minutes >= PlantType.Of(hand.Picked).Price;
             for (var lane = 0; lane < garden.Lanes; lane++)
             {
                 frame.Place(lane, 0.35f, out var fromX, out var fromY);
                 frame.Place(lane, Garden.Cells - 0.5f, out var toX, out var toY);
-                shapes.Pill(fromX, fromY, toX, toY, layout.LaneSize - 8f, DialInk.Disc);
+                shapes.Pill(fromX, fromY, toX, toY, layout.LaneSize - 8f * frame.Cast, DialInk.Disc);
                 for (var cell = 0; cell < Garden.Cells; cell++)
                 {
                     frame.Place(lane, cell + 0.5f, out var x, out var y);
-                    shapes.Disc(x, y, Hole, DialInk.Night);
+                    shapes.Disc(x, y, hole, DialInk.Night);
                     var open = playing && canPay && garden.PlantAt(lane, cell) == null;
-                    shapes.Ring(x, y, Hole, 1.5f, open ? DialInk.Tick : DialInk.Orbit);
+                    shapes.Ring(x, y, hole, 1.5f, open ? DialInk.Tick : DialInk.Orbit);
                 }
             }
             if (!playing || frame.Stage.Touch) return;
             frame.Place(hand.Lane, hand.Cell + 0.5f, out var handX, out var handY);
-            shapes.Ring(handX, handY, Hole + 1f, 3f, canPay ? DialInk.Now : DialInk.ThenDark);
+            shapes.Ring(handX, handY, hole + 1f, 3f, canPay ? DialInk.Now : DialInk.ThenDark);
         }
 
         // Amber climbs over the planet as the glitches go, and the digits turn dark where it has passed.
@@ -175,7 +184,7 @@ namespace GlitchGarden
             var health = (float)plant.Health / plant.Type.Health;
             var bitten = plant.SinceBitten < 0.12f;
             var shiver = bitten && !frame.Stage.Calm ? Mathf.Sin(frame.Stage.Clock * 80f) * 3f : 0f;
-            shapes.Push(x + shiver, y, 0f, frame.Stage.Calm ? 1f : Curve.Out(plant.Age / 0.3f));
+            shapes.Push(x + shiver, y, 0f, frame.Cast * (frame.Stage.Calm ? 1f : Curve.Out(plant.Age / 0.3f)));
             if (health < 1f) shapes.Arc(0f, 0f, Hole, Dial.Up, Dial.Up + Dial.Turn * health, 4f, DialInk.Now);
             DialCast.Plant(shapes, plant.Kind, frame.Aim, plant.SinceWork, health, bitten ? DialInk.Light : DialInk.Now);
             shapes.Pop();
@@ -185,7 +194,7 @@ namespace GlitchGarden
         {
             frame.Place(shot.Lane, shot.At, out var tailX, out var tailY);
             frame.Place(shot.Lane, shot.At + 0.25f, out var x, out var y);
-            frame.Shapes.Pill(tailX, tailY, x, y, 6f, DialInk.Light);
+            frame.Shapes.Pill(tailX, tailY, x, y, 6f * frame.Cast, DialInk.Light);
         }
 
         private static void DrawGlitch(in DialFrame frame, Glitch glitch, int index)
@@ -200,10 +209,10 @@ namespace GlitchGarden
             var bite = Curve.Smooth(Curve.Seg(glitch.SinceBite, 0.75f, 1f)) * 0.12f;
             frame.Place(glitch.Lane, glitch.At - bite, out var x, out var y);
             var jump = Mathf.Sin(glitch.Jump * Mathf.PI);
-            if (jump > 0f) shapes.Disc(x, y, 20f * (1f - jump * 0.4f), DialInk.Night.Fade(0.6f));
+            if (jump > 0f) shapes.Disc(x, y, 20f * frame.Cast * (1f - jump * 0.4f), DialInk.Night.Fade(0.6f));
             var pop = glitch.SinceHit < 0.1f && !frame.Stage.Calm ? 1.12f : 1f;
             var bob = Mathf.Sin(frame.Idle * 6f + glitch.Lane * 1.7f) * 1.5f;
-            shapes.Push(x, y + bob - jump * 26f, 0f, inside * pop * (1f + jump * 0.25f));
+            shapes.Push(x, y + bob - jump * 26f * frame.Cast, 0f, frame.Cast * inside * pop * (1f + jump * 0.25f));
             DialCast.Glitch(shapes, glitch.Kind, glitch.Health, frame.Idle, glitch.Lane * 3 + index % 2, glitch.SinceHit < 0.07f);
             shapes.Pop();
         }
@@ -215,27 +224,27 @@ namespace GlitchGarden
             switch (what.What)
             {
                 case What.Planted:
-                    Opening(shapes, x, y, age, 24f, 48f, DialInk.Now);
+                    Opening(shapes, x, y, age, 24f * frame.Cast, 48f * frame.Cast, DialInk.Now);
                     return;
                 case What.Refused:
-                    Opening(shapes, x, y, age, 30f, 34f, DialInk.Then);
+                    Opening(shapes, x, y, age, 30f * frame.Cast, 34f * frame.Cast, DialInk.Then);
                     return;
                 case What.ChimeRang:
                     for (var i = 0; i < 3; i++) Opening(shapes, x, y, age - i * 0.09f, 26f, Plant.ChimeReach * frame.Layout.CellSize - i * 26f, DialInk.Now);
                     return;
                 case What.GlitchHit:
-                    shapes.Push(x, y, 0f, 0.7f);
+                    shapes.Push(x, y, 0f, 0.7f * frame.Cast);
                     Dial.Hit(shapes, 0f, 0f, age);
                     shapes.Pop();
                     return;
                 case What.GlitchDown:
-                    Dial.Burst(shapes, x, y, age, ScaleOf(what), DialInk.Now);
+                    Dial.Burst(shapes, x, y, age, frame.Cast * ScaleOf(what), DialInk.Now);
                     return;
                 case What.PlantDown:
-                    Dial.Burst(shapes, x, y, age, 0.5f, DialInk.Then);
+                    Dial.Burst(shapes, x, y, age, 0.5f * frame.Cast, DialInk.Then);
                     return;
                 case What.LightOut:
-                    Dial.Burst(shapes, x, y, age, 1.3f, DialInk.Then);
+                    Dial.Burst(shapes, x, y, age, 1.3f * frame.Cast, DialInk.Then);
                     return;
             }
         }
@@ -256,13 +265,15 @@ namespace GlitchGarden
             switch (what.What)
             {
                 case What.MinutesMade:
-                    Rising(frame, PlantType.SundialMinutes, x, y, age, DialInk.Now);
+                    // The low lanes have no room between two sundials, so there it goes beside its own.
+                    if (frame.Field.Low) Rising(frame, PlantType.SundialMinutes, x + frame.Layout.CellSize / 2f, y + 28f, age, DialInk.Now);
+                    else Rising(frame, PlantType.SundialMinutes, x, y, age, DialInk.Now);
                     return;
                 case What.PlantDown when !calm:
-                    Dial.Shards(frame.Shapes, x, y, age, effect.Number, 24f, 0.6f, DialInk.Now);
+                    Dial.Shards(frame.Shapes, x, y, age, effect.Number, 24f, 0.6f * frame.Cast, DialInk.Now);
                     return;
                 case What.GlitchDown:
-                    if (!calm) Dial.Shards(frame.Shapes, x, y, age, effect.Number, 26f, ScaleOf(what), DialInk.Then);
+                    if (!calm) Dial.Shards(frame.Shapes, x, y, age, effect.Number, 26f, frame.Cast * ScaleOf(what), DialInk.Then);
                     Rising(frame, what.Points, x, y, age - 0.09f, DialInk.Light);
                     return;
             }
@@ -271,7 +282,7 @@ namespace GlitchGarden
         private void Rising(in DialFrame frame, int more, float x, float y, float age, Ink ink)
         {
             if (age < 0f || age > 0.8f) return;
-            More(frame, more, x, y - 20f - 14f * Curve.Out(age / 0.8f), 22f, ink.Fade(1f - Curve.Seg(age, 0.6f, 0.8f)));
+            More(frame, more, x, y - 20f * frame.Cast - 14f * Curve.Out(age / 0.8f), 22f, ink.Fade(1f - Curve.Seg(age, 0.6f, 0.8f)));
         }
 
         // The plus of this font is as small as a dot, so it is drawn here.
@@ -308,7 +319,7 @@ namespace GlitchGarden
                 DialCast.Plant(shapes, kind, frame.Aim, 9f, 1f, ink);
                 shapes.Pop();
                 frame.Painter.Text(wide, price.ToString(), 23f, 0f, 20f, paid < 1f ? DialInk.Light.Fade(0.6f) : DialInk.Light);
-                Body(frame, frame.Words.PlantNames[(int)kind], 0f, halfHeight - 8f, 13f, DialInk.Light.Fade(0.8f));
+                Body(frame, frame.Words.PlantNames[(int)kind], 0f, halfHeight - 8f, frame.View.AtLeast(13f, 12f), DialInk.Light.Fade(0.8f));
                 shapes.Pop();
             }
         }
@@ -322,19 +333,25 @@ namespace GlitchGarden
 
         private void DrawStatus(in DialFrame frame)
         {
-            const float scoreSize = 17f, nameSize = 15f, apart = 14f;
-            var view = frame.View;
-            var tall = frame.Field.Tall;
-            var y = view.Top + 30f;
-            var lights = tall ? view.Left + 24f : view.Right - 214f;
-            for (var i = 0; i < Garden.AllLights; i++) DrawLight(frame.Shapes, lights + i * 25f, y, i < frame.Garden.Lights);
-            var score = view.Right - 100f;
-            frame.Painter.Text(wide, frame.Session.Score.Now.ToString(), score, y + 6f, scoreSize, DialInk.Light);
+            const float scoreSize = 17f, lightsApart = 25f;
+            var (view, field, unit) = (frame.View, frame.Field, frame.View.Unit);
+            var nameSize = view.AtLeast(15f, 12f);
             var level = frame.Flow.Level;
             var name = string.Format(frame.Words.Level, level + 1) + "  " + frame.Words.LevelNames[level];
-            // Room for the longest score, not the one now, so the name stands still while the points count up.
-            var room = score - (frame.Painter.Measure(wide, "00000", scoreSize) + frame.Painter.Measure(sans, name, nameSize)) / 2f - apart;
-            Body(frame, name, tall ? Mathf.Min(frame.Middle - 8f, room) : view.Right - 140f, tall ? y + 5f : y + 40f, nameSize, DialInk.Light.Fade(0.75f));
+            var half = frame.Painter.Measure(sans, name, nameSize) / 2f;
+
+            // The buttons take the corner, so on an upright phone the name goes under the lights and the score.
+            var pause = Corner.X(view, CornerButton.Pause) - Corner.Size(view) / 2f;
+            var y = field.Tall ? view.Top + 19f : Corner.Y(view);
+            var lights = field.Tall ? view.Left + 24f : field.Low ? frame.Layout.Home + 22f : pause - 138f;
+            var score = field.Tall ? (lights + lightsApart * 2f + pause) / 2f + 4f : pause - 33f;
+            var (nameX, nameY) = field.Tall ? (view.Left + 13f + half, y + 16f + nameSize)
+                : field.Low ? ((lights + lightsApart * 2f + score - 35f) / 2f, y + 5f * unit)
+                : (view.Right - 140f, y + 40f);
+
+            for (var i = 0; i < Garden.AllLights; i++) DrawLight(frame.Shapes, lights + i * lightsApart, y, i < frame.Garden.Lights);
+            frame.Painter.Text(wide, frame.Session.Score.Now.ToString(), score, y + 6f, scoreSize, DialInk.Light);
+            Body(frame, name, nameX, nameY, nameSize, DialInk.Light.Fade(0.75f));
         }
 
         private static void DrawLight(Shapes shapes, float x, float y, bool on)
@@ -354,11 +371,11 @@ namespace GlitchGarden
                     var fade = 1f - Curve.Seg(age, 2.8f, 3.2f);
                     Band(frame, y - 4f, 58f, fade);
                     Title(frame, words.LevelNames[frame.Flow.Level], x, y, 46f, age - 0.25f, DialInk.Light.Fade(fade));
-                    Body(frame, words.LevelNews[frame.Flow.Level], x, y + 34f, 15f, DialInk.Now.Fade(fade * Curve.Seg(age, 0.5f, 0.8f)));
+                    Hint(frame, words.LevelNews[frame.Flow.Level], x, y + 34f, 15f, DialInk.Now.Fade(fade * Curve.Seg(age, 0.5f, 0.8f)));
                     return;
                 case FlowStep.Playing when frame.Flow.Level == 0 && frame.Garden.Plants.Count == 0:
                     Band(frame, y - 4f, 26f, 1f);
-                    Body(frame, frame.Stage.HowTo, x, y + 2f, 16f, DialInk.Light);
+                    Hint(frame, frame.Stage.HowTo, x, y + 2f, 16f, DialInk.Light);
                     return;
                 case FlowStep.Cleared:
                     Band(frame, y - 4f, 62f, Curve.Seg(age, 0.3f, 0.6f));
@@ -389,7 +406,7 @@ namespace GlitchGarden
             Title(frame, title, x, y - 40f, 46f, age - 0.5f, DialInk.Light);
             if (age < LevelFlow.EndRest) return;
             frame.Painter.Text(wide, score.Now.ToString(), x, y + 8f, 34f, DialInk.Light);
-            Body(frame, score.IsRecord ? words.Record : words.Best + "  " + score.Best, x, y + 32f, 15f, score.IsRecord ? DialInk.Now : DialInk.Light.Fade(0.8f));
+            Body(frame, score.IsRecord ? words.Record : words.Best + "  " + score.Best, x, y + 32f, frame.View.AtLeast(15f, 16f), score.IsRecord ? DialInk.Now : DialInk.Light.Fade(0.8f));
             Headline(frame, again, x, y + 76f, 26f, DialInk.Now);
         }
 
@@ -397,8 +414,10 @@ namespace GlitchGarden
         {
             var (words, field, x) = (frame.Words, frame.Field, frame.Middle);
             var tall = field.Tall;
-            var rim = field.Height - (tall ? 146f : 98f);
-            var planet = tall ? new Planet(x, rim, field.Width * 1.44f, Dial.Up, 0.36f, 78f, 78f, 360f) : new Planet(x, rim, 1250f, Dial.Up, 0.4f, 52f, 58f, 400f);
+            var rim = field.Height - (tall ? 146f : field.Low ? 44f : 98f);
+            var planet = tall ? new Planet(x, rim, field.Width * 1.44f, Dial.Up, 0.36f, 78f, 78f, 360f)
+                : field.Low ? new Planet(x, rim, 1250f, Dial.Up, 0.4f, 25f, 25f, 200f)
+                : new Planet(x, rim, 1250f, Dial.Up, 0.4f, 52f, 58f, 400f);
             DrawPlanet(frame, planet);
             var apart = tall ? 88f : 150f;
             for (var i = 0; i < PlantType.Kinds.Count; i++)
@@ -409,27 +428,34 @@ namespace GlitchGarden
                 DialCast.Plant(frame.Shapes, PlantType.Kinds[i], Dial.Up, Mathf.Repeat(frame.Idle, 8f), 1f, DialInk.Now);
                 frame.Shapes.Pop();
             }
-            foreach (var kind in GlitchType.Kinds)
-            {
-                var side = ((int)kind - 1) * apart * 1.3f;
-                frame.Shapes.Push(x + side, (tall ? 170f : 84f) + Mathf.Sin(frame.Idle * 1.3f + side) * 7f, 0f, 1.1f);
-                DialCast.Glitch(frame.Shapes, kind, GlitchType.Of(kind).Health, frame.Idle, (int)kind, false);
-                frame.Shapes.Pop();
-            }
+            foreach (var kind in GlitchType.Kinds) DrawTitleGlitch(frame, kind);
 
-            var start = rim - (tall ? 134f : 112f);
+            var start = rim - (tall ? 134f : field.Low ? 106f : 112f);
+            var small = frame.View.AtLeast(15f, 16f);
             if (tall)
             {
                 for (var i = 0; i < Words.NameLines.Count; i++) frame.Painter.Text(wide, Words.NameLines[i], x, start - 142f + i * 50f, 55f, DialInk.Light);
-                Body(frame, words.Subtitle, x, start - 58f, 15f, DialInk.Then);
+                Body(frame, words.Subtitle, x, start - 58f, small, DialInk.Then);
             }
             else
             {
-                frame.Painter.Text(wide, Words.Name, x, start - 82f, 62f, DialInk.Light);
-                Body(frame, words.Subtitle, x, start - 50f, 16f, DialInk.Then);
+                frame.Painter.Text(wide, Words.Name, x, start - (field.Low ? 66f : 82f), field.Low ? 44f : 62f, DialInk.Light);
+                Body(frame, words.Subtitle, x, start - (field.Low ? 40f : 50f), 16f, DialInk.Then);
             }
             Headline(frame, words.Start, x, start, 28f, DialInk.Now);
-            Body(frame, frame.Stage.HowTo, x, start + 28f, 15f, DialInk.Light.Fade(0.8f));
+            Body(frame, frame.Stage.HowTo, x, start + 13f + small, small, DialInk.Light.Fade(0.8f));
+        }
+
+        private static void DrawTitleGlitch(in DialFrame frame, GlitchKind kind)
+        {
+            var step = (int)kind - 1;
+            var (field, bob) = (frame.Field, Mathf.Sin(frame.Idle * 1.3f + step) * 7f);
+            var (x, y) = field.Tall ? (frame.Middle + step * 114f, 170f) : (frame.Middle + step * 195f, 84f);
+            // A low title has no free row, so they stand at its two sides.
+            if (field.Low) (x, y) = (step < 0 ? 46f : field.Width - 46f - (step == 0 ? 0f : 46f), step == 0 ? 100f : step < 0 ? 62f : 170f);
+            frame.Shapes.Push(x, y + bob, 0f, field.Low ? 0.9f : 1.1f);
+            DialCast.Glitch(frame.Shapes, kind, GlitchType.Of(kind).Health, frame.Idle, (int)kind, false);
+            frame.Shapes.Pop();
         }
 
         /// <summary>A headline that rises into place.</summary>
@@ -446,6 +472,14 @@ namespace GlitchGarden
         private void Body(in DialFrame frame, string text, float x, float baseline, float size, Ink ink) =>
             frame.Painter.Text(sans, text, x, baseline, size, ink);
 
+        /// <summary>A line over the lanes, at least 16 pixels high where that fits between the edges of the screen.</summary>
+        private void Hint(in DialFrame frame, string text, float x, float baseline, float size, Ink ink)
+        {
+            size = frame.View.AtLeast(size, 16f);
+            var room = 2f * (Mathf.Min(x - frame.View.Left, frame.View.Right - x) - 10f * frame.View.Pixel);
+            Body(frame, text, x, baseline, size * Mathf.Min(1f, room / frame.Painter.Measure(sans, text, size)), ink);
+        }
+
         private static void DrawIris(in DialFrame frame)
         {
             var flow = frame.Flow;
@@ -454,18 +488,13 @@ namespace GlitchGarden
             Dial.Iris(frame.Painter, planet.DigitsX, planet.DigitsY, flow.Age / Dial.IrisFor);
         }
 
-        private static void DrawMuteButton(in DialFrame frame)
+        private void DrawButtons(in DialFrame frame)
         {
-            var (shapes, view, ink) = (frame.Shapes, frame.View, DialInk.Light.Fade(0.75f));
-            shapes.Push(MuteButton.X(view), MuteButton.Y(view));
-            shapes.Poly(ink, -10f, -4f, -5f, -4f, 1f, -9f, 1f, 9f, -5f, 4f, -10f, 4f);
-            if (frame.Stage.Muted) shapes.Line(-11f, 11f, 11f, -11f, 2f, ink);
-            else
-            {
-                shapes.Arc(1f, 0f, 6f, -0.8f, 0.8f, 2f, ink);
-                shapes.Arc(1f, 0f, 11f, -0.8f, 0.8f, 2f, ink);
-            }
-            shapes.Pop();
+            var (session, words, stage) = (frame.Session, frame.Words, frame.Stage);
+            var panel = new PausePanel(frame.Painter, words.Chinese ? serif : wide, sans, words.Chinese);
+            if (session.Pause.IsOn) panel.Screen(PauseScreen.Lay(session.Pause, words.Pause, frame.View), stage.PauseDown);
+            else if (session.CanPause) panel.PauseButton();
+            panel.SoundButton(stage.Muted);
         }
     }
 }

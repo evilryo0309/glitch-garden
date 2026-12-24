@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kit;
 
 namespace GlitchGarden
 {
@@ -11,6 +12,7 @@ namespace GlitchGarden
         public IReadOnlyList<string> LevelNames, LevelNews;
         /// <summary>In the order of <see cref="PlantKind"/>.</summary>
         public IReadOnlyList<string> PlantNames;
+        public PauseWords Pause;
 
         /// <summary>True when the words are Chinese and need the Chinese title font.</summary>
         public bool Chinese;
@@ -21,6 +23,7 @@ namespace GlitchGarden
         public static readonly Words Zh = new Words
         {
             Chinese = true,
+            Pause = PauseWords.Zh,
             Subtitle = "2018 年只做到選單，2026 年做完",
             Start = "按一下開始",
             HowToTouch = "先點植物，再點格子",
@@ -40,6 +43,7 @@ namespace GlitchGarden
 
         public static readonly Words En = new Words
         {
+            Pause = PauseWords.En,
             Subtitle = "Only menus in 2018, a game in 2026",
             Start = "Press to start",
             HowToTouch = "Tap a plant, then tap a cell",

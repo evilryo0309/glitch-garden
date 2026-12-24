@@ -27,6 +27,10 @@ namespace GlitchGarden
         public Garden Garden { get; private set; }
         public Layout Layout { get; private set; }
         public Hand Hand { get; private set; }
+        public Pause Pause { get; } = new Pause();
+
+        /// <summary>True on the screens where there is a level to pause.</summary>
+        public bool CanPause => Flow.Step == FlowStep.Playing || Flow.Step == FlowStep.Cleared;
 
         /// <summary>What the lights still on are worth when the level is cleared.</summary>
         public int LightsBonus => Garden.Lights * PointsPerLight;
@@ -46,22 +50,43 @@ namespace GlitchGarden
             Open();
         }
 
+        /// <summary>The garden is kept in lanes and cells, so a level goes on at once in the new shape of the screen.</summary>
         public void Resize(Field next)
         {
             field = next;
             Layout = new Layout(field, Garden.Lanes);
         }
 
-        public void Advance(float dt, in Controls controls)
+        /// <summary>Opens the pause screen. It stays closed where there is nothing to pause.</summary>
+        public void Halt()
+        {
+            if (CanPause) Pause.Open();
+        }
+
+        /// <param name="choice">What the player chose on the pause screen in this frame.</param>
+        public void Advance(float dt, in Controls controls, PauseChoice? choice = null)
         {
             dt = Math.Min(dt, LongestFrame);
             happenings.Clear();
+            if (Pause.IsOn && !Resume(choice)) return;
             var before = Flow.Step;
             Flow.Tick(dt);
             if (controls.Pressed) Flow.Press();
             if (Flow.Step != before) Enter();
             else if (Flow.Step == FlowStep.Playing) Hand.Act(controls, Layout, Garden, happenings);
             if (Flow.Step == FlowStep.Playing) Grow(dt);
+        }
+
+        /// <returns>True when the game runs again.</returns>
+        private bool Resume(PauseChoice? choice)
+        {
+            if (!(choice is PauseChoice chosen) || !Pause.Take(chosen)) return false;
+            if (chosen == PauseChoice.GoOn) return true;
+            Score.ReturnTo(scoreAtStart);
+            if (chosen == PauseChoice.StartAgain) Flow.Restart();
+            else Flow.Leave();
+            Enter();
+            return true;
         }
 
         private void Enter()

@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Kit;
 
 namespace GlitchGarden
 {
     /// <summary>Writes the game as JSON, so tools/play.mjs can play it in a real browser.</summary>
     public static class Probe
     {
-        public static string Describe(Stage stage)
+        public static string Describe(Stage stage, in View view)
         {
             var session = stage.Session;
             var (garden, layout, hand) = (session.Garden, session.Layout, session.Hand);
@@ -20,6 +21,7 @@ namespace GlitchGarden
             var glitches = garden.Glitches.Select(glitch => $"[\"{glitch.Kind}\",{glitch.Lane},{Number(glitch.At)},{glitch.Health}]");
             return $"{{\"step\":\"{session.Flow.Step}\",\"howTo\":\"{stage.HowTo}\",\"level\":{session.Flow.Level},\"score\":{session.Score.Now}," +
                    $"\"minutes\":{garden.Minutes},\"lights\":{garden.Lights}," +
+                   $"{PauseProbe.Describe(session.Pause, stage.Words.Pause, view, session.CanPause)}," +
                    $"\"width\":{Number(layout.Field.Width)},\"height\":{Number(layout.Field.Height)},\"lanes\":{garden.Lanes},\"cells\":{Garden.Cells}," +
                    $"\"origin\":{Pair(x, y)},\"lane\":{Pair(laneX - x, laneY - y)},\"cell\":{Pair(cellX - x, cellY - y)}," +
                    $"\"hand\":[\"{hand.Picked}\",{hand.Lane},{hand.Cell}],\"cards\":{List(cards)},\"plants\":{List(plants)},\"glitches\":{List(glitches)}}}";

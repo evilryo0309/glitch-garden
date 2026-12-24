@@ -10,6 +10,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const ORIGINAL = '417fbd94651a19acaba421770e580c7882603471';
 const CODE = /\.(cs|asmdef|jslib|meta)$/;
 const FONTS = 'Assets/GlitchGarden/Fonts';
+const WORDS = ['Assets/GlitchGarden/Rules/Words.cs', 'Assets/Kit/Core/PauseWords.cs'];
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true });
 const files = git('ls-files', '--cached', '--others', '--exclude-standard', '-z').split('\0').filter((file) => file && existsSync(join(root, file)));
@@ -59,10 +60,10 @@ function charactersOf(font) {
 }
 
 test('the fonts can draw every character of the game', () => {
-  const words = read('Assets/GlitchGarden/Rules/Words.cs').toString('utf8');
+  const words = WORDS.map((file) => read(file).toString('utf8')).join('\n');
   const shown = [...new Set([...words.matchAll(/"([^"]*)"/g)].flatMap(([, text]) => [...text]))];
   const latin = shown.filter((letter) => letter < '\x7f').concat([...'0123456789+']);
-  assert.ok(shown.length > latin.length, 'Words.cs has no Chinese');
+  assert.ok(shown.length > latin.length, 'The words have no Chinese');
 
   const missing = (font, letters) => {
     const has = charactersOf(read(`${FONTS}/${font}.ttf`));

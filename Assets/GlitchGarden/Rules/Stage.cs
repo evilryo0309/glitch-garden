@@ -31,6 +31,8 @@ namespace GlitchGarden
         /// <summary>The line that explains the controls this player has.</summary>
         public string HowTo => Touch ? Words.HowToTouch : Words.HowToKeys;
         public bool Muted { get; set; }
+        /// <summary>The button on the pause screen that a finger is on.</summary>
+        public PauseChoice? PauseDown { get; set; }
 
         public IReadOnlyList<Moment<Happening>> Effects => effects.All;
 
@@ -54,15 +56,17 @@ namespace GlitchGarden
             Calm = calm;
         }
 
-        public void Advance(float dt, in Controls controls)
+        public void Advance(float dt, in Controls controls, PauseChoice? choice = null)
         {
+            Session.Advance(dt, controls, choice);
+            if (Session.Pause.IsOn) return;
+
             Clock += dt;
             sinceShock += dt;
             effects.Tick(dt);
             progress.Tick(dt);
             Digits.Tick(dt);
-
-            Session.Advance(dt, controls);
+            if (choice == PauseChoice.StartAgain || choice == PauseChoice.Title) ForgetHits();
 
             foreach (var happening in Session.Happenings)
             {
@@ -71,6 +75,12 @@ namespace GlitchGarden
             }
             progress.To(Session.Garden.Progress);
             Digits.Show(Session.Flow.Step == FlowStep.Title ? FirstYear : Session.Garden.Minutes);
+        }
+
+        private void ForgetHits()
+        {
+            effects.Clear();
+            sinceShock = ShakeFor;
         }
     }
 }

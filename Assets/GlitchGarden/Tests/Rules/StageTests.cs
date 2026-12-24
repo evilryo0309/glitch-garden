@@ -65,5 +65,33 @@ namespace GlitchGarden.Tests
 
             Assert.That(stage.Progress, Is.EqualTo(0.5f).Within(0.01f));
         }
+
+        [Test]
+        public void NothingMovesBehindThePauseScreen()
+        {
+            var stage = Open();
+            stage.Advance(Frame, Press);
+            while (stage.Session.Garden.Lights == 3) stage.Advance(Frame, default);
+            var (clock, age, shake) = (stage.Clock, stage.Effects[0].Age, stage.Shake);
+
+            stage.Session.Halt();
+            for (var i = 0; i < 60; i++) stage.Advance(Frame, default);
+
+            Assert.That((stage.Clock, stage.Effects[0].Age, stage.Shake), Is.EqualTo((clock, age, shake)));
+        }
+
+        [Test]
+        public void ALevelThatStartsAgainShowsNoOldHits()
+        {
+            var stage = Open();
+            stage.Advance(Frame, Press);
+            while (stage.Session.Garden.Lights == 3) stage.Advance(Frame, default);
+
+            stage.Session.Halt();
+            stage.Advance(Frame, default, PauseChoice.StartAgain);
+
+            Assert.That(stage.Effects.Select(effect => effect.What.What), Is.EqualTo(new[] { What.LevelStarted }));
+            Assert.That(stage.Shake, Is.Zero);
+        }
     }
 }

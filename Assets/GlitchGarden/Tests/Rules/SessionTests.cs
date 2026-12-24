@@ -160,5 +160,119 @@ namespace GlitchGarden.Tests
             Assert.That(session.Layout.Field.Tall, Is.True);
             Assert.That(session.Garden.Plants.Count, Is.EqualTo(1));
         }
+
+        [Test]
+        public void ATurnedPhoneGoesOnAtOnceInItsNewShape()
+        {
+            var session = Start(Easy);
+            Defend(session);
+            var time = session.Garden.Time;
+
+            session.Resize(Field.Fit(844, 390));
+            Play(session, 0.5f);
+
+            Assert.That(session.Pause.IsOn, Is.False);
+            Assert.That(session.Garden.Time, Is.GreaterThan(time + 0.4f));
+        }
+
+        [Test]
+        public void APauseHoldsEverythingUntilThePlayerGoesOn()
+        {
+            var session = Start(Deadly);
+            Play(session, 1f);
+            var (time, age, minutes) = (session.Garden.Time, session.Flow.Age, session.Garden.Minutes);
+
+            session.Halt();
+            var log = Play(session, 5f);
+
+            Assert.That((session.Garden.Time, session.Flow.Age, session.Garden.Minutes), Is.EqualTo((time, age, minutes)));
+            // Sounds answer what happened, so a pause has to be silent.
+            Assert.That(log, Is.Empty);
+
+            session.Advance(Frame, default, PauseChoice.GoOn);
+            Assert.That(session.Garden.Time, Is.GreaterThan(time));
+        }
+
+        [Test]
+        public void APressDoesNotReachThePausedGarden()
+        {
+            var session = Start(Easy);
+            session.Halt();
+
+            session.Advance(Frame, Press);
+
+            Assert.That((session.Pause.Step, session.Garden.Plants.Count), Is.EqualTo((PauseStep.Menu, 0)));
+        }
+
+        [Test]
+        public void APhoneTurnedBehindThePauseScreenStaysPaused()
+        {
+            var session = Start(Easy);
+            session.Halt();
+
+            session.Resize(Field.Fit(844, 390));
+
+            Assert.That(session.Pause.Step, Is.EqualTo(PauseStep.Menu));
+            Assert.That(session.Layout.Field.Low, Is.True);
+        }
+
+        [Test]
+        public void StartingAgainGoesBackToTheStartOfTheSameLevel()
+        {
+            var session = Start(Easy, Deadly);
+            Defend(session);
+            Play(session, 14f);
+            Defend(session);
+            var garden = session.Garden;
+
+            session.Halt();
+            session.Advance(Frame, default, PauseChoice.StartAgain);
+
+            Assert.That(session.Garden, Is.Not.SameAs(garden));
+            Assert.That((session.Flow.Step, session.Flow.Level, session.Score.Now), Is.EqualTo((FlowStep.Playing, 1, 1600)));
+            Assert.That(session.Garden.Plants, Is.Empty);
+            Assert.That(session.Happenings.Select(happening => happening.What), Does.Contain(What.LevelStarted));
+        }
+
+        [Test]
+        public void ALevelStartedAgainAfterItWasClearedPaysOnlyOnce()
+        {
+            var session = Start(Easy, Easy);
+            Defend(session);
+            while (session.Flow.Step != FlowStep.Cleared) session.Advance(Frame, default);
+            Assert.That(session.Score.Now, Is.EqualTo(1600));
+
+            session.Halt();
+            session.Advance(Frame, default, PauseChoice.StartAgain);
+
+            Assert.That((session.Flow.Step, session.Flow.Level, session.Score.Now), Is.EqualTo((FlowStep.Playing, 0, 0)));
+        }
+
+        [Test]
+        public void ThePauseScreenLeadsBackToTheTitle()
+        {
+            var session = Start(Easy);
+            session.Halt();
+
+            session.Advance(Frame, default, PauseChoice.Title);
+
+            Assert.That((session.Flow.Step, session.Pause.IsOn), Is.EqualTo((FlowStep.Title, false)));
+            session.Advance(Frame, Press);
+            Assert.That((session.Flow.Step, session.Score.Now), Is.EqualTo((FlowStep.Playing, 0)));
+        }
+
+        [Test]
+        public void ThereIsNothingToPauseOnTheTitleAndTheEndScreens()
+        {
+            var title = Open(false, Easy);
+            title.Halt();
+            Assert.That((title.CanPause, title.Pause.IsOn), Is.EqualTo((false, false)));
+
+            var lost = Start(Deadly);
+            Assert.That(lost.CanPause, Is.True);
+            while (lost.Flow.Step == FlowStep.Playing) lost.Advance(Frame, default);
+            lost.Halt();
+            Assert.That((lost.Flow.Step, lost.CanPause, lost.Pause.IsOn), Is.EqualTo((FlowStep.Lost, false, false)));
+        }
     }
 }
