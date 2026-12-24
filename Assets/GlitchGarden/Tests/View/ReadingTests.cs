@@ -94,11 +94,11 @@ namespace GlitchGarden.Tests
         public void NothingIsTooSmallToRead([ValueSource(nameof(Looks))] string path, [ValueSource(nameof(Windows))] (int, int) window, [Values] Moment moment)
         {
             var (layout, view, words) = Draw(path, window, PlayTo(moment, window, chinese: true));
-            // A Chinese letter of 12 pixels is at least 10 pixels high, and one of 16 pixels at least 14. Each line has one.
-            foreach (var line in LinesOf(words)) Assert.That(line.height / view.Pixel, Is.GreaterThanOrEqualTo(10f), $"{line}");
+            // The font gives a line of 12 pixels a box over 13 pixels high, and one of 16 pixels a box over 17.
+            foreach (var line in LinesOf(words)) Assert.That(line.height / view.Pixel, Is.GreaterThan(13f), $"{line}");
             if (moment != Moment.Title && moment != Moment.News && moment != Moment.HowTo) return;
             var hint = LinesOf(words.Where(box => moment == Moment.Title ? !InPlanet(box, layout.Field) : InGarden(box, layout))).Last();
-            Assert.That(hint.height / view.Pixel, Is.GreaterThanOrEqualTo(14f));
+            Assert.That(hint.height / view.Pixel, Is.GreaterThan(17f));
         }
 
         private static int LinesAt(Moment moment, Field field)
