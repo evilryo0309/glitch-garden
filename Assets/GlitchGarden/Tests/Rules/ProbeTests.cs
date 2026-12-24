@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading;
+using Kit;
 using NUnit.Framework;
 
 namespace GlitchGarden.Tests
@@ -20,10 +21,11 @@ namespace GlitchGarden.Tests
                 stage.Advance(1f / 60f, new Controls(plant: true));
                 stage.Advance(1f / 60f, new Controls(plant: true));
 
-                var text = Probe.Describe(stage);
+                var text = Probe.Describe(stage, View.Fit(390f, 844f, 390f, 844f));
 
                 Assert.That(text, Does.StartWith(
                     "{\"step\":\"Playing\",\"howTo\":\"Tap a plant, then tap a cell\",\"level\":0,\"score\":0,\"minutes\":50,\"lights\":3," +
+                    "\"paused\":null,\"buttons\":{\"Sound\":[360,30,56,56],\"Pause\":[304,30,56,56]}," +
                     "\"width\":390.0,\"height\":844.0,\"lanes\":3,\"cells\":7,\"origin\":[123.0,616.0],\"lane\":[72.0,0.0],\"cell\":[0.0,-84.0]," +
                     "\"hand\":[\"Sundial\",1,1],\"cards\":[[\"Sundial\",15,54.0,794.0],[\"Thorn\",25,148.0,794.0]]," +
                     "\"plants\":[[\"Sundial\",1,1]],"));

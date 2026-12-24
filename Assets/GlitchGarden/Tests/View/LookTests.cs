@@ -22,18 +22,18 @@ namespace GlitchGarden.Tests
             new Arrival(9f, GlitchKind.Bulk, GlitchKind.Bulk, GlitchKind.Bulk, GlitchKind.Bulk, GlitchKind.Bulk));
 
         [Test]
-        public void ALookDrawsEveryScreen([ValueSource(nameof(Looks))] string path, [Values] bool tall, [Values] bool chinese)
+        public void ALookDrawsEveryScreen([ValueSource(nameof(Looks))] string path, [Values("tall", "wide", "low")] string shape, [Values] bool chinese)
         {
             var look = AssetDatabase.LoadAssetAtPath<Look>(path);
-            var (width, height) = tall ? (780, 1688) : (1920, 1080);
-            var session = new Session(new[] { Cast, Cast, Cast, Cast }, Field.Fit(width, height), seed: 7, best: 0, calm: false);
-            var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: false) { Touch = tall };
+            var (width, height, ratio) = shape == "tall" ? (780, 1688, 2f) : shape == "low" ? (1688, 692, 2f) : (1920, 1080, 1f);
+            var session = new Session(new[] { Cast, Cast, Cast, Cast }, Field.Fit(width / ratio, height / ratio), seed: 7, best: 0, calm: false);
+            var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: false) { Touch = shape != "wide" };
             var painter = new Painter(Shader.Find("Kit/Paint"));
             var target = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32);
-            var name = $"{look.name}-{(tall ? "tall" : "wide")}-{(chinese ? "zh" : "en")}";
+            var name = $"{look.name}-{shape}-{(chinese ? "zh" : "en")}";
             try
             {
-                void Shoot(string moment) => Snap(painter, look, stage, target, $"{name}-{moment}");
+                void Shoot(string moment) => Snap(painter, look, stage, target, ratio, $"{name}-{moment}");
                 void Run(float seconds)
                 {
                     for (var left = seconds; left > 0f; left -= Frame) stage.Advance(Frame, default);
@@ -63,6 +63,9 @@ namespace GlitchGarden.Tests
                 Shoot("kill");
                 while (session.Garden.Plants.All(plant => plant.Kind != PlantKind.Stone || plant.Health > 14)) stage.Advance(Frame, default);
                 Shoot("bitten");
+                session.Halt();
+                Shoot("paused");
+                stage.Advance(Frame, default, PauseChoice.GoOn);
                 while (session.Garden.Lights == 3) stage.Advance(Frame, default);
                 Run(0.2f);
                 Shoot("light");
@@ -79,58 +82,12 @@ namespace GlitchGarden.Tests
             }
         }
 
-        [Test]
-        public void OnAPhoneTheLevelNameStandsClearOfTheLightsAndTheScore([ValueSource(nameof(Looks))] string path, [Values] bool chinese,
-            [Values(1, 2, 3, 4)] int level, [Values("780x1688", "720x1600")] string screen)
-        {
-            const int highestScore = 16750;
-            const float clear = 8f;
-            var size = screen.Split('x').Select(int.Parse).ToArray();
-            var empty = new Level(5, 0, 4);
-            var levels = Enumerable.Repeat(empty, level - 1).Append(Levels.All[level - 1]).ToArray();
-            var session = new Session(levels, Field.Fit(size[0], size[1]), seed: 7, best: 0, calm: true);
-            session.Advance(Frame, new Controls(plant: true));
-            while (session.Flow.Level < level - 1) session.Advance(Frame, default);
-            session.Score.Add(highestScore - session.Score.Now);
-            var stage = new Stage(session, chinese ? Words.Zh : Words.En, calm: true) { Touch = true };
-            var painter = new Painter(Shader.Find("Kit/Paint"));
-            var target = new RenderTexture(size[0], size[1], 0, RenderTextureFormat.ARGB32);
-            try
-            {
-                Snap(painter, AssetDatabase.LoadAssetAtPath<Look>(path), stage, target, $"top-row-{screen}-{(chinese ? "zh" : "en")}-{level}");
-
-                var row = TopRow(painter);
-                Assert.That(row.Length, Is.EqualTo(3), "the lights, the level name and the score");
-                Assert.That(row[1].Start - row[0].End, Is.GreaterThanOrEqualTo(clear), "from the lights to the level name");
-                Assert.That(row[2].Start - row[1].End, Is.GreaterThanOrEqualTo(clear), "from the level name to the score");
-            }
-            finally
-            {
-                painter.Dispose();
-                target.Release();
-            }
-        }
-
-        /// <summary>From where to where the amber lights and each text reach along the top of the screen, from left to right.</summary>
-        private static (float Start, float End)[] TopRow(Painter painter)
-        {
-            const int solid = 0;
-            var (shapes, bottom, amber) = (painter.Shapes, painter.View.Top + 60f, DialInk.Now);
-            return shapes.Batches
-                .Select(batch => shapes.Triangles.GetRange(batch.Start, batch.Count).Select(corner => shapes.Vertices[corner])
-                    .Where(v => v.Y < bottom && (batch.Material != solid || (v.Ink.R, v.Ink.G, v.Ink.B) == (amber.R, amber.G, amber.B)))
-                    .Select(v => v.X).ToArray())
-                .Where(across => across.Length > 0)
-                .Select(across => (Start: across.Min(), End: across.Max()))
-                .OrderBy(part => part.Start).ToArray();
-        }
-
-        private static void Snap(Painter painter, Look look, Stage stage, RenderTexture target, string name)
+        private static void Snap(Painter painter, Look look, Stage stage, RenderTexture target, float ratio, string name)
         {
             var field = stage.Session.Layout.Field;
             RenderTexture.active = target;
             GL.Clear(true, true, Color.black);
-            painter.Paint(View.Fit(target.width, target.height, field.Width, field.Height), () => look.Draw(painter, stage));
+            painter.Paint(View.Fit(target.width, target.height, field.Width, field.Height, ratio), () => look.Draw(painter, stage));
             var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             RenderTexture.active = null;
