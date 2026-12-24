@@ -265,7 +265,9 @@ namespace GlitchGarden
             switch (what.What)
             {
                 case What.MinutesMade:
-                    Rising(frame, PlantType.SundialMinutes, x, y, age, DialInk.Now);
+                    // The low lanes have no room between two sundials, so there it goes beside its own.
+                    if (frame.Field.Low) Rising(frame, PlantType.SundialMinutes, x + frame.Layout.CellSize / 2f, y + 28f, age, DialInk.Now);
+                    else Rising(frame, PlantType.SundialMinutes, x, y, age, DialInk.Now);
                     return;
                 case What.PlantDown when !calm:
                     Dial.Shards(frame.Shapes, x, y, age, effect.Number, 24f, 0.6f * frame.Cast, DialInk.Now);
