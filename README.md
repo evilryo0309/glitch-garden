@@ -12,6 +12,8 @@
 
 - 手機：先點植物，再點格子。
 - 電腦：用滑鼠點，或按 1 到 4 選植物、方向鍵移動、空白鍵種下。
+- 暫停：按右上角的暫停鈕，鍵盤是 Esc 或 P。可以繼續、這關重來，或回到標題。離開網頁再回來也會停在這裡。
+- 手機直拿、橫拿都能玩。玩到一半轉了手機，花園會馬上換個方向，接著玩。
 - 錢是時間。每秒賺一分鐘，轉盤上的大數字就是現在能花的分鐘數。
 - 一個故障走到家，就滅一盞燈。三盞全滅就輸了，再試一次會從同一關開始。過關時還亮著的燈，每盞 500 分。
 - 系統設定「減少動態」時，沒有震動、停格和碎片。
@@ -46,7 +48,7 @@
 
 | 資料夾 | 內容 | 用到 Unity 嗎 |
 | --- | --- | --- |
-| `Assets/Kit/Core` | 可以重用的規則：曲線、停格、關卡流程、分數、圖形、聲音合成 | 沒有 |
+| `Assets/Kit/Core` | 可以重用的規則：曲線、停格、關卡流程、暫停、分數、圖形、聲音合成 | 沒有 |
 | `Assets/Kit/Unity`、`Assets/Kit/Web` | 可以重用的外層：畫圖、觸控、播放、網頁建置 | 有 |
 | `Assets/GlitchGarden/Rules` | 這個遊戲的規則：植物、故障、關卡、一場遊戲 | 沒有 |
 | `Assets/GlitchGarden/View` | 把規則畫到螢幕上 | 有 |
@@ -67,13 +69,14 @@ node --test "tools/test/*.test.mjs"         # 工具和素材清單的測試
 node tools/unity-web.mjs build . ../web     # 做出網頁版
 node tools/play.mjs ../web                  # 用觸控玩完第一關，再什麼都不種直到輸掉
 node tools/play.mjs ../web --keys           # 換成滑鼠和鍵盤再玩一次
+node tools/pause.mjs ../web                 # 暫停、離開網頁、轉手機，每個按鈕都按過
 ```
 
 `../web` 是靜態檔案，放到任何網站的任何子路徑都能玩。網址加 `?lang=en` 會換成英文。
 
 ## In English
 
-A 2018 practice project from a Unity course. It had a splash screen, a start menu, an options screen, music and animated characters placed in the first level. No code made them walk, attack, take damage or cost anything, so there was never a game to play. In 2026 it was finished as a new game. Plant sundials, thorns, stones and chimes, spend the minutes you earn, and keep the glitches from putting out the three lights at home. It runs in a browser on a phone or a computer. The art and the sound are made by code, and the rules live in assemblies that cannot reference Unity. Add `?lang=en` to the address to play in English.
+A 2018 practice project from a Unity course. It had a splash screen, a start menu, an options screen, music and animated characters placed in the first level. No code made them walk, attack, take damage or cost anything, so there was never a game to play. In 2026 it was finished as a new game. Plant sundials, thorns, stones and chimes, spend the minutes you earn, and keep the glitches from putting out the three lights at home. It runs in a browser on a phone or a computer. A phone works upright or sideways, and the button in the corner, Esc or P pauses the game. The art and the sound are made by code, and the rules live in assemblies that cannot reference Unity. Add `?lang=en` to the address to play in English.
 
 ## 致謝 Credits
 

@@ -180,9 +180,13 @@ namespace GlitchGarden.Tests
         {
             const int solid = 0;
             var (shapes, amber, cards) = (painter.Shapes, DialInk.Now, CardsOf(layout));
-            layout.Place(0, Garden.Cells, out _, out var farY);
-            var bottom = layout.Field.Tall ? farY : farY - layout.LaneSize / 2f;
-            bool InRow(Rect box) => box.center.y < bottom && !cards.Any(card => card.Contains(box.center));
+            // A garden of five lanes leaves the least room for the row.
+            var most = new Layout(layout.Field, 5);
+            most.Place(0, Garden.Cells, out _, out var farY);
+            var bottom = layout.Field.Tall ? farY : farY - most.LaneSize / 2f;
+            // The amber side of a wide dial reaches up at the left, behind the cards.
+            var left = layout.Field.Tall ? 0f : layout.Home;
+            bool InRow(Rect box) => box.center.y < bottom && box.center.x > left && !cards.Any(card => card.Contains(box.center));
             return shapes.Batches.Select(batch => batch.Material == solid
                     ? shapes.Triangles.GetRange(batch.Start, batch.Count).Select(corner => shapes.Vertices[corner])
                         .Where(v => (v.Ink.R, v.Ink.G, v.Ink.B) == (amber.R, amber.G, amber.B)).Select(v => Rect.MinMaxRect(v.X, v.Y, v.X, v.Y)).Where(InRow).ToArray()
