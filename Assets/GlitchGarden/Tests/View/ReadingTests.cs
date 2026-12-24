@@ -101,6 +101,41 @@ namespace GlitchGarden.Tests
             Assert.That(hint.height / view.Pixel, Is.GreaterThan(17f));
         }
 
+        // The lanes of a low field are so close that a number over a sundial lands on the sundial of the next lane.
+        [Test]
+        public void OnAPhoneHeldSidewaysTheMinutesASundialPaysAreNotOnAPlant([ValueSource(nameof(Looks))] string path,
+            [Values(390, 346, 296)] int height)
+        {
+            var window = (844, height);
+            var stage = PlayTo(Moment.News, window, chinese: false, level: 4);
+            var (session, lanes) = (stage.Session, Enumerable.Range(0, 5).ToArray());
+            var log = new List<Happening>();
+            foreach (var lane in lanes)
+            {
+                while (!session.Garden.Plant(PlantKind.Sundial, lane, 0, log)) stage.Advance(Frame, default);
+                for (var i = 0; i < 12; i++) stage.Advance(Frame, default);
+            }
+
+            var seen = 0;
+            for (var i = 0; i < 540; i++)
+            {
+                stage.Advance(Frame, default);
+                if (!stage.Effects.Any(effect => effect.What.What == What.MinutesMade)) continue;
+                var (layout, _, words) = Draw(path, window, stage);
+                foreach (var box in words.Where(box => InGarden(box, layout)))
+                {
+                    seen++;
+                    foreach (var lane in lanes)
+                    {
+                        layout.Place(lane, 0.5f, out var x, out var y);
+                        var nearest = new Vector2(Mathf.Clamp(x, box.xMin, box.xMax), Mathf.Clamp(y, box.yMin, box.yMax));
+                        Assert.That(Vector2.Distance(nearest, new Vector2(x, y)), Is.GreaterThan(24f * layout.LaneSize / 70f), $"{box} is on the sundial of lane {lane + 1}");
+                    }
+                }
+            }
+            Assert.That(seen, Is.GreaterThan(0));
+        }
+
         private static int LinesAt(Moment moment, Field field)
         {
             switch (moment)
